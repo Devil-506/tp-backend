@@ -5,6 +5,7 @@ const path = require('node:path')
 
 function createApp(file = path.join(__dirname, 'data/qc_records.json')) {
   const app = express()
+  app.disable('x-powered-by')
   app.use(cors({origin: /^http:\/\/(localhost|127\.0\.0\.1):(5173|4173)$/}))
   app.use(express.json({limit:'4kb'}))
   const read = async () => JSON.parse(await fs.readFile(file, 'utf8'))
@@ -14,8 +15,10 @@ function createApp(file = path.join(__dirname, 'data/qc_records.json')) {
   })
   app.post('/api/qc', async (req,res,next) => {
     const {kv, ma} = req.body || {}
-    if (![kv,ma].every(n => (typeof n === 'number' || typeof n === 'string') &&
-        Number.isFinite(Number(n)) && Number(n) > 0)) {
+    const validMeasurement = n => (typeof n === 'number' ||
+      (typeof n === 'string' && /^\d+(?:\.\d+)?$/.test(n.trim()))) &&
+      Number.isFinite(Number(n)) && Number(n) > 0
+    if (![kv,ma].every(validMeasurement)) {
       return res.status(400).json({error:'Expected positive kV and mA values'})
     }
     const result = kv >= 40 && kv <= 120 && ma >= 50 && ma <= 500 ? 'PASS' : 'FAIL'
